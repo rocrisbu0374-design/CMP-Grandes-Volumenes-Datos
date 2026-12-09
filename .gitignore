@@ -1,0 +1,18 @@
+# Archivos temporales, de trabajo y salidas regenerables
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+.DS_Store
+Thumbs.db
+.env
+*.log
+*.tmp
+*.bak
+*.zip
+*.parquet
+/resultados/*.csv
+/resultados/*.txt
+# No versionar archivos masivos de telemetria ni registros personales
+*Mayor_1GB*.csv
+*Mayor_1GB*.zip
+CMP_simulado_1GiB.csv
