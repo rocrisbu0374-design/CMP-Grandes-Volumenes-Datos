@@ -10,7 +10,7 @@ Este repositorio contiene un pipeline didáctico **ejecutable** de recolección/
 
 **Importante:** la base de este ejercicio es **sintética**. Las 30,000 filas NO son 30,000 mediciones físicas y NO deben confundirse con las 90 corridas experimentales reales de otra bitácora de investigación. No se imputa una lectura ausente ni se altera una lectura por estar lejos del valor objetivo.
 
-**Fuente:** `datos/cmp_muestra_30000.csv` (19 columnas, UTF-8, 30,000 filas).  
+**Fuente:** `data/cmp_muestra_30000.csv` (19 columnas, UTF-8, 30,000 filas).  
 **Huella SHA-256 fuente:** `48642142d327d69095ba11df2ddce0d6e24d9deaabe43e283fda88f73db10138`.
 
 ## 2. Ejecución rápida - reproducible de inicio a fin
@@ -53,7 +53,7 @@ Esta segunda opción sustituye la compresión GZIP de la etapa 5 por **Parquet Z
 ## 3. Arquitectura del pipeline
 
 ```text
-datos/cmp_muestra_30000.csv (30,000; 19 columnas)
+data/cmp_muestra_30000.csv (30,000; 19 columnas)
      |
      v
 01 INGESTA y verificacion del esquema + SHA-256
