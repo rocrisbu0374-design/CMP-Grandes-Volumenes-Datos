@@ -1,179 +1,297 @@
 # CMP | Pipeline integrado de datos - Evidencia 5
 
-**Maestría en Ciencia de Datos · Manejo de Grandes Volúmenes de Datos**  
+**Maestría en Ciencia de Datos**  
+**Asignatura:** Manejo de Grandes Volúmenes de Datos  
 **Equipo:** David Hernández Castañeda y Juan Roberto Lemus Millán  
-**Nombre de entrega:** `Hernandez-Lemus_E5_Pipeline`
+**Nombre de entrega:** Hernandez-Lemus_E5_Pipeline
 
-## 1. Objetivo y procedencia
+[Repositorio del equipo](https://github.com/rocrisbu0374-design/CMP-Grandes-Volumenes-Datos)
 
-Este repositorio contiene un pipeline didáctico **ejecutable** de recolección/ingesta, diagnóstico, limpieza reversible, análisis mediante funciones ventana de SQL y exportación de datos. Su finalidad es estudiar la calidad de la telemetría de un generador de campos magnéticos pulsantes (CMP), con objetivos tecnológicos de **30 Hz y 30 G**.
+[Versión del código verificada](https://github.com/rocrisbu0374-design/CMP-Grandes-Volumenes-Datos/tree/3d76c609e213fbbdc1fa542694f8ed811fff5068)
 
-**Importante:** la base de este ejercicio es **sintética**. Las 30,000 filas NO son 30,000 mediciones físicas y NO deben confundirse con las 90 corridas experimentales reales de otra bitácora de investigación. No se imputa una lectura ausente ni se altera una lectura por estar lejos del valor objetivo.
+---
 
-**Fuente:** `data/cmp_muestra_30000.csv` (19 columnas, UTF-8, 30,000 filas).  
-**Huella SHA-256 fuente:** `48642142d327d69095ba11df2ddce0d6e24d9deaabe43e283fda88f73db10138`.
+## 1. Objetivo y procedencia de los datos
 
-## 2. Ejecución rápida - reproducible de inicio a fin
+Desarrollar un pipeline integrado y reproducible para la ingesta, diagnóstico, limpieza, análisis y exportación de datos de telemetría de un generador de campos magnéticos pulsantes (CMP).
 
-Requisitos **modo portable:** Ubuntu/Linux, macOS, Windows o Colab con Python 3.10+; únicamente bibliotecas estándar de Python, incluyendo `sqlite3`. En Ubuntu se puede ejecutar:
+El proyecto utiliza 30,000 registros sintéticos distribuidos en 19 columnas.
+
+Los objetivos tecnológicos de referencia son:
+
+- Frecuencia de 30 Hz.
+- Campo magnético de 30 G.
+- Tolerancia didáctica de ±1.5 Hz.
+- Tolerancia didáctica de ±1.5 G.
+
+**Importante:** Los datos utilizados son sintéticos y tienen fines académicos. No representan mediciones físicas ni las 90 corridas experimentales de la investigación.
+
+## 2. Requisitos del sistema
+
+- Python 3.10 o superior.
+- SQLite mediante la biblioteca estándar de Python.
+- Git para clonar el repositorio o descarga mediante ZIP.
+- Windows, Linux o macOS.
+
+El modo portable permite ejecutar las cinco etapas sin instalar paquetes externos.
+
+## 3. Instalación y configuración
+
+### 3.1 Clonar el repositorio
 
 ```bash
 git clone https://github.com/rocrisbu0374-design/CMP-Grandes-Volumenes-Datos.git
 cd CMP-Grandes-Volumenes-Datos
-python3 scripts/pipeline_e5.py --modo portable
-python3 -m unittest discover -s pruebas -v
 ```
 
-**Si trabajas con una copia ZIP del repositorio, omite `git clone`** y abre la terminal directamente en la carpeta descomprimida. También funciona:
+Si se descarga el repositorio en formato ZIP, descomprimirlo y abrir la terminal en la carpeta raíz del proyecto.
 
-```bash
-bash scripts/ejecutar_pipeline_e5.sh portable
-```
+### 3.2 Archivos de entrada y salida
 
-En Windows PowerShell (desde la carpeta raíz):
+| Elemento | Ubicación |
+|---|---|
+| Datos originales | `data/cmp_muestra_30000.csv` |
+| Referencia de Evidencia 2 | `data/cmp_validos.csv` |
+| Programa principal | `scripts/pipeline_e5.py` |
+| Ejecución mediante Bash | `scripts/ejecutar_pipeline_e5.sh` |
+| Pruebas automatizadas | `tests/test_pipeline_e5.py` |
+| Resultados generados | `resultados/e5/` |
+
+El modo portable no requiere credenciales ni variables de entorno.
+
+## 4. Ejecución del pipeline completo
+
+Ejecutar los comandos correspondientes al sistema operativo desde la carpeta raíz del proyecto.
+
+### 4.1 Windows PowerShell
 
 ```powershell
 py -3 scripts/pipeline_e5.py --modo portable
 py -3 -m unittest discover -s tests -v
 ```
 
-**Resultado de control:** `30,000` lecturas de origen, `29,956` válidas, `44` en cuarentena, `6` corridas en el resumen SQL. Los scripts **nunca modifican** el CSV original.
-
-### Modalidad completa: DuckDB y Parquet
-
-Esta modalidad recupera el formato Parquet utilizado en la Evidencia 3. Requiere conexión a Internet para instalar DuckDB (o tenerlo ya instalado):
-
-```bash
-python3 -m pip install -r requirements-e5.txt
-python3 scripts/pipeline_e5.py --modo completo
-```
-
-Esta segunda opción sustituye la compresión GZIP de la etapa 5 por **Parquet ZSTD y una consulta ventana en DuckDB**. El script comprueba que el Parquet tenga el mismo número de registros que el CSV validado. No debe confundirse el resultado portable GZIP con una medición real de Parquet. **Las métricas numéricas más abajo corresponden únicamente al modo portable ejecutado y probado aquí.** Si ejecutas `--modo completo`, utiliza las métricas NUEVAS que se generen en tu computadora/Colab para reportar Parquet.
-
-## 3. Arquitectura del pipeline
-
-```text
-data/cmp_muestra_30000.csv (30,000; 19 columnas)
-     |
-     v
-01 INGESTA y verificacion del esquema + SHA-256
-     |
-     v
-02 DIAGNOSTICO por fila: campo vacio, frecuencia negativa, ID/estructura
-     |
-     v
-03 LIMPIEZA REVERSIBLE: 29,956 validos + 44 cuarentena
-     |
-     v
-04 ANALISIS SQL SQLite: LAG() + 6 grupos por corrida
-     |
-     v
-05 EXPORTACION: CSV.GZ (portable) / Parquet ZSTD (completo, DuckDB)
-     |
-     v
-metricas_etapas.csv + reporte_ejecucion.json
-```
-
-La etapa SQL agrupa las corridas y calcula las medias de campo y frecuencia con pulso encendido, los cambios entre lecturas consecutivas mediante `LAG()` y el conteo simultáneo dentro de tolerancias **didácticas** de ±1.5 Hz y ±1.5 G. No son criterios de aceptación clínica ni valores calibrados del prototipo.
-
-## 4. Artefactos de cada etapa
-
-| Etapa | Archivo(s) creado(s) dentro de `resultados/e5/` | Comprobación |
-|---|---|---|
-| 1. Ingesta | `01_ingesta.csv` | Huella SHA-256 idéntica al origen |
-| 2. Diagnóstico | `02_diagnostico.csv` | Estado y motivo por registro (30,000 filas) |
-| 3. Limpieza | `03_validos.csv` y `03_cuarentena.csv` | 29,956 + 44 = 30,000, sin pérdida |
-| 4. SQL | `04_analisis_sqlite.sqlite`, `04_lag_muestra.csv`, `04_resumen_por_corrida.csv` | 6 corridas; 29,956 lecturas SQL |
-| 5. Exportación | `05_validos.csv.gz` (portable) **o** `05_validos.parquet` y `05_ventana_duckdb.csv` (completo) | Las filas exportadas coinciden con las válidas |
-| Reporte | `metricas_etapas.csv`, `reporte_ejecucion.json` | Tiempo, tamaños, conteos, fecha y plataforma |
-
-> Los resultados son regenerables; la carpeta `resultados/e5/` está excluida de Git por `.gitignore`. La tabla de referencia medida se guarda en `docs/metricas_e5_portable.csv`. Para entregar nuevas mediciones, actualiza esa evidencia desde tu propia ejecución.
-
-## 5. Métricas medidas: ejecución real del modo portable
-
-**Entorno de esta medición:** GNU/Linux, Python 3.13.5, SQLite 3.46.1. Los tiempos dependen de la máquina y cada ejecución; la tabla no representa los tiempos de Google Colab ni una ejecución DuckDB/Parquet.
-
-**Definición de tamaño:** «Tamaño de salida» es la **suma de bytes de los artefactos nuevos de esa etapa**, no un indicador del consumo de RAM. Esto permite reproducir exactamente el valor consultando los archivos.
-
-| Etapa | Filas entrada → salida | Tiempo (s) | Tamaño salida (bytes) | MiB aprox. |
-|---|---:|---:|---:|---:|
-| 1. Ingesta | 30,000 → 30,000 | 0.039074 | 2,692,288 | 2.568 |
-| 2. Diagnóstico | 30,000 → 30,000 | 0.344898 | 578,771 | 0.552 |
-| 3. Limpieza + cuarentena | 30,000 → 29,956 (+44 cuarentena) | 0.066423 | 2,693,428 | 2.569 |
-| 4. Análisis SQL / LAG | 29,956 → 6 corridas | 0.204604 | 1,565,437 | 1.493 |
-| 5. CSV GZIP | 29,956 → 29,956 | 0.115639 | 434,089 | 0.414 |
-
-**Control adicional de tamaños:** CSV validado `2,688,054 bytes`; CSV comprimido GZIP `434,089 bytes` (**83.85 % menos bytes**). El tiempo total de esta ejecución fue aproximadamente `0.780 s` e incluye controles, escrituras y reporte; no es la suma exacta de la columna anterior.
-
-**Cómo medir en TU equipo:**
+### 4.2 Linux o macOS
 
 ```bash
 python3 scripts/pipeline_e5.py --modo portable
-cat resultados/e5/metricas_etapas.csv
-cat resultados/e5/reporte_ejecucion.json
+python3 -m unittest discover -s tests -v
 ```
 
-No edites estos números manualmente para que aparenten otro rendimiento. Si las cifras difieren, guarda las obtenidas en tu equipo con sus condiciones de ejecución.
+### 4.3 Ejecución alternativa mediante Bash
 
-## 6. Reglas de calidad, decisiones y limitaciones
+```bash
+bash scripts/ejecutar_pipeline_e5.sh portable
+```
 
-- `campo_modelado_G` vacío → **cuarentena** (`30` filas); nunca sustituir por `30 G`.
-- `frecuencia_modelada_Hz < 0` → **cuarentena** (`14` filas); no cambiar a positivo sin respaldo.
-- IDs duplicados, vacíos y estructura no compatible con 19 columnas → cuarentena si aparecieran en nuevos CSV (0 en esta muestra).
-- 0 registros descartados sin constancia: validado + cuarentena = total.
-- El CSV de origen conserva su SHA-256 y el CSV validado coincide exactamente con el de Evidencia 2.
-- Los valores de campo diferentes de 30 G NO se clasifican automáticamente como errores de captura.
-- En el código los intervalos ±1.5 Hz y ±1.5 G son exclusivamente un criterio de exploración estadística.
+### 4.4 Resultado esperado
 
-## 7. Archivos del repositorio
+Al finalizar correctamente se deberá mostrar:
 
 ```text
-README.md
-requirements-e5.txt
-.gitignore
-data/
-  cmp_muestra_30000.csv
-  cmp_validos.csv                 # referencia preexistente E2
-scripts/
-  00_ejecutar_evidencia.sh       # GREP/AWK de Evidencia 2
-  01_conteo_por_corrida.awk
-  02_sumas_por_pulso.awk
-  03_separar_validos_cuarentena.awk
-  pipeline_e5.py                 # E5 reproducible
-  ejecutar_pipeline_e5.sh
-sql/
-  05_consultas_window_duckdb.sql
-notebooks/
-  Equipo_E2_Preprocesamiento.ipynb
-  Equipo_E3_Analitica.ipynb
-tests/
-  test_pipeline_e5.py
-resultados/
-  e5/                             # se genera al ejecutar; no versionar
-docs/
-  metricas_e5_portable.csv
-  GUIA_E5_PASO_A_PASO.md
-  REVISION_CRUZADA_PENDIENTE.md
-  [documentos anteriores de E4]
-evidencias/
-  [archivos anteriores de E4]
+PIPELINE E5 CMP TERMINADO
+Origen 30000 | validos 29956 | cuarentena 44 | modo: portable
 ```
 
-## 8. Cómo verificar las pruebas y colaborar en GitHub
+Las seis pruebas automatizadas deberán finalizar con el resultado `OK`.
 
-Ejecuta `python3 -m unittest discover -s tests -v`; deben pasar **6 pruebas**: integridad del origen, conteos de las causas, coincidencia con los válidos de E2, conservación de cuarentena, ventana SQL y comprobación de la compresión.
+## 5. Arquitectura del pipeline
 
-Para entregar E5, **actualizar este README en el repositorio real**, idealmente mediante una rama y pull request de David o Roberto. No basta con dejar el README en una copia local. Después confirmar que la página de GitHub muestra el comando de ejecución, las métricas y los archivos `scripts/pipeline_e5.py`, `requirements-e5.txt`, `tests/test_pipeline_e5.py` y `docs/metricas_e5_portable.csv`.
+El procesamiento se encuentra organizado en cinco etapas.
 
-## 9. Revisión cruzada con otro equipo (requisito pendiente de fuente)
+### Etapa 1. Ingesta
 
-El profesor pide revisar **un repositorio de OTRO equipo de la clase**, con 3 fortalezas y 3 sugerencias, y entregar un PDF. No se recibió un enlace verificable de otro equipo en los materiales disponibles, por lo que **no se presenta una evaluación inventada**. Se incluye una plantilla revisable en `docs/REVISION_CRUZADA_PENDIENTE.md` y un PDF para completar cuando el otro equipo comparta su URL. Para verificar con rigor, cada comentario deberá citar el archivo, sección o commit observado.
+- Lectura del archivo CSV original.
+- Verificación del esquema de 19 columnas.
+- Comprobación de integridad mediante SHA-256.
+- Conservación del archivo original.
 
-## 10. Enlaces y entrega Classroom
+### Etapa 2. Diagnóstico
 
-- **Repositorio del equipo:** https://github.com/rocrisbu0374-design/CMP-Grandes-Volumenes-Datos
-- **Entrega:** URL del repositorio actualizado + PDF de revisión cruzada verificable.
-- **Archivo a nombrar:** `Hernandez-Lemus_E5_Pipeline` (para la evidencia de equipo).
-- **Fecha límite mostrada:** 20 de diciembre de 2026, 23:59 h.
+- Identificación de campos vacíos.
+- Detección de frecuencias negativas o no finitas.
+- Identificación de registros duplicados.
+- Verificación de la estructura de los registros.
 
-> Este paquete contiene una actualización **lista para subir**, no una modificación ya publicada en GitHub. Las métricas corresponden a un ensayo local real sobre el CSV sintético del equipo.
+### Etapa 3. Limpieza reversible
+
+- Separación de registros válidos.
+- Identificación de registros en cuarentena.
+- Conservación de los motivos de las anomalías.
+- Preservación de los datos originales sin imputación.
+
+### Etapa 4. Análisis SQL
+
+- Procesamiento mediante SQLite.
+- Aplicación de la función de ventana LAG().
+- Cálculo de promedios.
+- Análisis de cambios entre lecturas consecutivas.
+- Agrupación de resultados por corrida.
+
+### Etapa 5. Exportación
+
+- Exportación de registros válidos.
+- Compresión mediante GZIP.
+- Verificación de integridad de los datos comprimidos.
+- Generación de métricas de ejecución.
+
+## 6. Métricas de tiempo y tamaño por etapa
+
+### Entorno de ejecución verificado
+
+| Parámetro | Valor |
+|---|---|
+| Fecha de verificación | 20 de diciembre de 2026 |
+| Sistema operativo | Linux x86_64 |
+| Python | 3.12.16 |
+| SQLite | 3.55.0 |
+| Modalidad | Portable |
+| Registros originales | 30,000 |
+| Columnas | 19 |
+
+### Resultados de ejecución
+
+| Etapa | Script / Comando | Entrada | Salida | Tiempo de ejecución | Tamaño de datos | Estado/Notas |
+|---|---|---|---|---:|---:|---|
+| 1. Ingesta | `scripts/pipeline_e5.py` | 30,000 filas | `01_ingesta.csv` | 0.048295 s | 2,692,288 bytes | Integridad verificada |
+| 2. Diagnóstico | `scripts/pipeline_e5.py` | 30,000 filas | `02_diagnostico.csv` | 0.347507 s | 578,771 bytes | 44 anomalías |
+| 3. Limpieza | `scripts/pipeline_e5.py` | 30,000 filas | `03_validos.csv` y `03_cuarentena.csv` | 0.084956 s | 2,693,428 bytes | 29,956 válidos |
+| 4. Análisis SQL | `scripts/pipeline_e5.py` | 29,956 filas | SQLite, muestra LAG y resumen CSV | 0.209207 s | 1,565,437 bytes | 6 corridas |
+| 5. Exportación | `scripts/pipeline_e5.py` | 29,956 filas | `05_validos.csv.gz` | 0.129308 s | 434,089 bytes | Compresión verificada |
+
+**Tiempo total de ejecución reportado: 0.833535 segundos.**
+
+El tiempo total incluye controles adicionales del procesamiento.
+
+Los tamaños corresponden a la suma de los archivos generados en cada etapa. Los tiempos pueden variar dependiendo del hardware y las condiciones de ejecución.
+
+Las etapas de análisis SQL y exportación utilizan el mismo conjunto de registros válidos.
+
+## 7. Métricas de calidad de los datos
+
+| Indicador | Resultado |
+|---|---:|
+| Registros iniciales | 30,000 |
+| Registros válidos | 29,956 |
+| Registros en cuarentena | 44 |
+| Identificadores duplicados | 0 |
+| Campos magnéticos vacíos | 30 |
+| Frecuencias negativas o no finitas | 14 |
+| Registros sin contabilizar | 0 |
+| Porcentaje de datos limpios | 99.8533 % |
+| Porcentaje de datos en cuarentena | 0.1467 % |
+
+### Cálculo del porcentaje de datos limpios
+
+Porcentaje limpio = (Registros válidos / Registros iniciales) × 100
+
+Porcentaje limpio = (29,956 / 30,000) × 100
+
+**Resultado: 99.8533 %**
+
+### Comprobación de integridad
+
+29,956 registros válidos + 44 registros en cuarentena = 30,000 registros originales.
+
+Se conserva la totalidad de los registros procesados.
+
+### Huella SHA-256 del archivo original
+
+```text
+48642142d327d69095ba11df2ddce0d6e24d9deaabe43e283fda88f73db10138
+```
+
+## 8. Archivos generados
+
+Los resultados se almacenan en la carpeta `resultados/e5/`.
+
+| Archivo | Descripción |
+|---|---|
+| `01_ingesta.csv` | Copia íntegra de los datos originales |
+| `02_diagnostico.csv` | Diagnóstico de calidad |
+| `03_validos.csv` | Registros válidos |
+| `03_cuarentena.csv` | Registros con anomalías |
+| `04_analisis_sqlite.sqlite` | Base de datos SQLite |
+| `04_lag_muestra.csv` | Muestra de la función LAG |
+| `04_resumen_por_corrida.csv` | Resultados agrupados |
+| `05_validos.csv.gz` | Datos válidos comprimidos |
+| `metricas_etapas.csv` | Tiempos y tamaños por etapa |
+| `reporte_ejecucion.json` | Reporte general de ejecución |
+
+## 9. Pruebas automatizadas
+
+Se realizaron seis pruebas automatizadas para comprobar el funcionamiento del pipeline.
+
+| Prueba | Resultado |
+|---|---|
+| Integridad del archivo original | Aprobada |
+| Número de registros | Aprobada |
+| Coincidencia con la Evidencia 2 | Aprobada |
+| Conservación de la cuarentena | Aprobada |
+| Análisis SQL y funciones de ventana | Aprobada |
+| Métricas y compresión | Aprobada |
+
+**Resultado global: 6 de 6 pruebas satisfactorias.**
+
+## 10. Solución de problemas
+
+### No se encuentra el archivo de entrada
+
+Comprobar que existe el archivo `data/cmp_muestra_30000.csv` y que se está trabajando desde la carpeta raíz del repositorio.
+
+### No se encuentran las pruebas
+
+Verificar que existe la carpeta `tests` y que contiene el archivo `test_pipeline_e5.py`.
+
+### Los resultados son diferentes
+
+Comprobar la integridad del archivo original mediante SHA-256 y revisar los registros enviados a cuarentena.
+
+### No se encuentra DuckDB
+
+La modalidad opcional `--modo completo` requiere DuckDB para realizar la exportación en formato Parquet ZSTD.
+
+Las métricas presentadas corresponden exclusivamente a la modalidad portable con SQLite y GZIP.
+
+## 11. Revisión cruzada
+
+Se realizó la revisión técnica del repositorio de los compañeros:
+
+- Alberto Daniel Islas Chavarín.
+- Guadalupe Noemí Hernández Mares.
+
+[Repositorio evaluado](https://github.com/Mimihernandez818/Equipo-1_E4_Git)
+
+### Fortalezas identificadas
+
+1. Organización e identificación del flujo de datos.
+2. Generación local de datos sintéticos para pruebas.
+3. Documentación de tiempos y tamaños de procesamiento.
+
+### Sugerencias de mejora
+
+1. Diferenciar el procesamiento de ventas sintéticas del tablero de COVID-19.
+2. Incorporar indicadores detallados de limpieza y validación.
+3. Unificar la identificación del equipo y la evidencia correspondiente.
+
+La revisión cruzada completa se entrega mediante un documento PDF independiente en Google Classroom.
+
+## 12. Conclusiones
+
+El pipeline integrado permitió procesar 30,000 registros sintéticos de telemetría CMP mediante cinco etapas de procesamiento.
+
+Se identificaron 44 registros con anomalías y se obtuvieron 29,956 registros válidos, equivalentes al 99.8533 % del conjunto original.
+
+La separación de registros en cuarentena permitió conservar la trazabilidad de los datos. Las seis pruebas automatizadas finalizaron satisfactoriamente.
+
+La implementación integra procesamiento de datos con Python, consultas SQL, funciones de ventana, validación de calidad y compresión de archivos.
+
+---
+
+**Elaborado por:**
+
+- David Hernández Castañeda.
+- Juan Roberto Lemus Millán.
+
+**Evidencia 5 · Pipeline integrado.**
+
+**Manejo de Grandes Volúmenes de Datos.**
