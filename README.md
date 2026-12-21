@@ -21,7 +21,7 @@ Requisitos **modo portable:** Ubuntu/Linux, macOS, Windows o Colab con Python 3.
 git clone https://github.com/rocrisbu0374-design/CMP-Grandes-Volumenes-Datos.git
 cd CMP-Grandes-Volumenes-Datos
 python3 scripts/pipeline_e5.py --modo portable
-python3 -m unittest discover -s tests -v
+python3 -m unittest discover -s pruebas -v
 ```
 
 **Si trabajas con una copia ZIP del repositorio, omite `git clone`** y abre la terminal directamente en la carpeta descomprimida. También funciona:
@@ -53,7 +53,7 @@ Esta segunda opción sustituye la compresión GZIP de la etapa 5 por **Parquet Z
 ## 3. Arquitectura del pipeline
 
 ```text
-data/cmp_muestra_30000.csv (30,000; 19 columnas)
+datos/cmp_muestra_30000.csv (30,000; 19 columnas)
      |
      v
 01 INGESTA y verificacion del esquema + SHA-256
